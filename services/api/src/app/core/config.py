@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[3]      # services/api
@@ -17,8 +18,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
-    # Phase 2 Auth
-    JWT_SECRET_KEY: str = "change-me-in-env"
+    JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 

@@ -3,12 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.routers.deps import get_current_user
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.user import User
+from app.routers.deps import get_current_user, rate_limit_login
 from app.schemas.auth_schema import TokenResponse, UserRegisterRequest, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -20,7 +21,7 @@ def register(
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
     normalized_email = payload.email.lower().strip()
-    normalized_username = payload.username.strip()
+    normalized_username = payload.username.lower().strip()
 
     existing = db.scalar(
         select(User).where(
@@ -39,20 +40,32 @@ def register(
         password_hash=hash_password(payload.password),
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email or username already registered",
+        ) from exc
+
     db.refresh(user)
     return user
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_login)],
+)
 def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],
 ) -> TokenResponse:
-    identifier = form_data.username.strip()
+    identifier = form_data.username.lower().strip()
     user = db.scalar(
         select(User).where(
-            or_(User.email == identifier.lower(), User.username == identifier)
+            or_(User.email == identifier, User.username == identifier)
         )
     )
     if user is None or not verify_password(form_data.password, user.password_hash):

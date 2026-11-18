@@ -1,18 +1,12 @@
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
-from alembic import context
-
-import os
-from pathlib import Path
-from dotenv import load_dotenv
-
+from app.core.config import settings
 from app.db.base import Base
-import app.models
-
-load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+import app.models  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -37,7 +31,7 @@ target_metadata = Base.metadata
 
 config.set_main_option(
     "sqlalchemy.url",
-    os.environ["DATABASE_URL"].replace("%", "%%"),
+    settings.DATABASE_URL.replace("%", "%%"),
 )
 
 def include_name(name, type_, parent_names):
