@@ -38,3 +38,5 @@ def get_db() -> Generator[Session, None, None]:
         except Exception:
             session.rollback()
             raise
+        finally:
+            session.close()
